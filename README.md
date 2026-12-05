@@ -70,10 +70,11 @@ The result is a "cartridge-like" experience: one icon on the XMB, one game insid
   pixel-perfect 1:1 presentation.
 - **Intro splash screen.** A short Zelda-styled title card with the button reference is
   displayed for ~2.5 seconds on every launch; press `X` or `START` to skip it.
-- **Native PSP saves with live screenshots.** Instead of writing raw `.sav` files, the
-  game saves through `sceUtilitySavedata`. The PSP's own save dialog appears, and the
-  save icon is a **live 480×272 PNG screenshot** of the moment you saved. Saves are
-  managed, copied and backed up like any other PSP game save.
+- **Native PSP saves with live screenshots.** Besides ordinary `.sav` battery files in
+  `SAVES/`, system save slots are available through `sceUtilitySavedata`. The PSP's own
+  save dialog appears, and the slot thumbnail is a **live 480×272 `PIC1.PNG` screenshot**
+  of the current frame. Those slots are managed, copied and backed up like any other PSP
+  game save.
 - **Quick item slots on `△` and `□`.** Minish Cap's two equipped items can be switched
   without opening the inventory: a short programmable macro presses the right d-pad
   sequence for you. Bind a slot while the inventory is open with
@@ -122,10 +123,10 @@ The result is a "cartridge-like" experience: one icon on the XMB, one game insid
    ├── rom/
    │   ├── PUT_YOUR_GBA_ROM_HERE.txt
    │   └── <your game>.gba     ← your own legal ROM
-   ├── SAVES/
-   ├── STATES/
-   ├── SNAPS/
-   └── CONFIG/
+   ├── SAVES/                  in-game battery saves (<rom name>.sav)
+   ├── STATES/                 emulator savestates (.svs)
+   ├── SNAPS/                  screenshots (legacy TempGBA folder)
+   └── CONFIG/                 per-game core configuration
    ```
 
 4. Put your ROM into `ZeldaMinishCap/rom/` (any file name ending in `.gba`).
@@ -171,18 +172,49 @@ Notes:
 
 ## Saves and save states
 
-**In-game saves (recommended).** Use the game's own save points as usual, then exit with
-`HOME`. The launcher writes through `sceUtilitySavedata`, so the save lives in the
-standard PSP save data area and shows up in **Game → Saved Data Utility**. You can copy
-it to a PC or another Memory Stick like any other PSP save. `SELECT + L` opens the same
-native save dialog manually, `SELECT + D-Pad Down` opens the load dialog.
+The launcher has **two independent save mechanisms**. They do not replace each other.
 
-**Emulator savestates.** The `STATES/` folder is used by the core's savestate code.
-Savestates are a convenience for quick experiments; rely on the in-game save for
-anything you care about, because savestates are tied to the exact core build.
+### 1. In-game battery saves (`.sav`) — recommended
 
-**Screenshots.** The `SNAPS/` folder receives manual screen captures, and the same
-framebuffer is used to generate the screenshot stored in PSP save data.
+These are the game's own saves: use **Start → Save** inside The Minish Cap as usual.
+The core keeps the SRAM / EEPROM / Flash backup in memory and writes it to a real file
+named after the ROM:
+
+```
+ms0:/PSP/GAME/ZeldaMinishCap/SAVES/<your rom name>.sav
+```
+
+The write is flushed automatically a moment after the game writes its backup, and is
+forced immediately when you leave with `HOME` (`exit_callback` → `quit()` →
+`update_backup_immediately()`), so a normal exit never loses progress. This `.sav` is
+plain emulator battery data: back it up by copying the `SAVES/` folder.
+
+### 2. PSP system save slots (`SELECT + L` / `SELECT + D-Pad Down`) — savestates
+
+These open the standard PSP **`sceUtilitySavedata`** dialog and store a full emulator
+snapshot, not the battery save:
+
+- `SELECT + L` — open the system **save** dialog;
+- `SELECT + D-Pad Down` — open the system **load** dialog;
+- five slots are offered (`0000`–`0004`) under the game name `ZELDATMC0`;
+- the save lives in the normal PSP save area, e.g.
+  `ms0:/PSP/SAVEDATA/ZELDATMC0000/`, and is visible in
+  **Game → Saved Data Utility**, where it can be copied like any PSP save;
+- the save icon preview is a live 480×272 screenshot of the current frame, stored as
+  **`PIC1.PNG`** in the PSP save folder.
+
+Because a system slot is a snapshot of the emulator, it is tied to this exact core
+build. Keep using in-game saves for long-term progress and treat the system slots as
+quick bookmarks.
+
+### Folders
+
+- `SAVES/` — in-game `.sav` battery files (see above).
+- `STATES/` — emulator savestates (`.svs`), written by the core's own savestate code.
+- `SNAPS/` — screenshots. This is a **legacy TempGBA folder**, kept for manual screen
+  captures; the same framebuffer is also used to render the temporary
+  `_zelda_pic1.png` preview that becomes `PIC1.PNG` inside a PSP save slot.
+- `CONFIG/` — per-game core configuration.
 
 ---
 
