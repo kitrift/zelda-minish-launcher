@@ -1,0 +1,37 @@
+# ---------------------------------------------------------------
+# ROMs, BIOS dumps, saves and runtime configuration
+# Never publish copyrighted game images or personal save data.
+# ---------------------------------------------------------------
+*.gba
+*.GBA
+gba_bios*.bin
+*.sav
+*.svs
+*.state
+*.bin
+*.cfg
+/dir.ini
+
+# ---------------------------------------------------------------
+# Build artifacts
+# ---------------------------------------------------------------
+*.o
+*.elf
+*.prx
+PARAM.SFO
+EBOOT*.PBP
+
+# Release archives
+release/
+
+# ---------------------------------------------------------------
+# User data folders (created on the PSP at runtime)
+# ---------------------------------------------------------------
+SAVES/
+STATES/
+SNAPS/
+CONFIG/
+
+# Keep the ROM folder in the repository structure, but not its contents
+rom/*
+!rom/.gitkeep
