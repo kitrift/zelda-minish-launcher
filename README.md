@@ -1,12 +1,12 @@
 # The Legend of Zelda: The Minish Cap — PSP Dedicated Edition
 
 A specialized, single-game launcher for **The Legend of Zelda: The Minish Cap** on the
-Sony PSP. It is not a general-purpose emulator: it boots straight into the game, has no
-emulator menu, no ROM browser and no settings screens, and gives the whole 32 MB of a
-PSP-1000 to one title.
+Sony PSP. It is not a general-purpose emulator: it boots straight into the game, never
+shows an emulator UI in normal play, and spends the PSP-1000's entire user-memory budget
+(about 24 MB of its 32 MB RAM — the kernel reserves roughly 8 MB) on one title.
 
 The emulation core is an optimized **TempGBA / gpSP** build with the MIPS dynarec,
-patched for low memory usage, a fixed full-screen presentation and a console-style
+patched for low memory usage, a full-screen presentation by default and a console-style
 button layout tuned for Minish Cap.
 
 > This is unofficial homebrew. It is not affiliated with, endorsed by or supported by
@@ -23,6 +23,7 @@ button layout tuned for Minish Cap.
 - [Installation](#installation)
 - [Controls](#controls)
 - [Saves and save states](#saves-and-save-states)
+- [Folders](#folders)
 - [Building from source](#building-from-source)
 - [Repository layout](#repository-layout)
 - [Troubleshooting](#troubleshooting)
@@ -34,18 +35,20 @@ button layout tuned for Minish Cap.
 
 **Dedicated Single-Game Wrapper.** Most GBA emulators for the PSP are general tools:
 a file browser, a configuration dialog, a savestate menu and a lot of code paths that
-are never used while playing one specific game. This project throws all of that away
-and keeps only the parts Minish Cap needs:
+are never used while playing one specific game. This project bypasses all of that: the
+emulator UI is never shown and the normal boot path goes straight into Minish Cap. (The
+GUI code is still compiled in, but only a ROM-load failure can reach it.)
 
 - The gpSP-derived **MIPS dynarec** recompiles ARM7TDMI code to Allegrex at runtime, so
   the PSP-1000's 333 MHz CPU is enough for full-speed play.
-- The build is tuned for **PSP-1000 with 32 MB of RAM**. It is compiled without the
+- The build is tuned for **PSP-1000 with 32 MB of total RAM**. It is compiled without the
   `PSP_LARGE_MEMORY` flag used by PSP-2000/3000 builds, keeps the dynarec caches and
-  the ROM image inside the 32 MB budget, and reserves headroom for the PSP's own
-  Savedata module (which allocates its buffers on top of the emulator).
-- There is **no emulator interface**. The ROM is detected automatically, a short splash
-  screen is shown, and the game starts. Everything you may need at runtime (native
-  saves, item shortcuts, fast forward) is a button combo, not a menu.
+  the ROM image inside that ~24 MB user budget (32 MB total, of which roughly 8 MB is
+  reserved by the kernel), and reserves headroom for the PSP's own Savedata module
+  (which allocates its buffers on top of the emulator).
+- There is **no emulator interface in normal play**. The ROM is detected automatically, a
+  short splash screen is shown, and the game starts. Everything you may need at runtime
+  (native saves, item shortcuts, fast forward) is a button combo, not a menu.
 
 The result is a "cartridge-like" experience: one icon on the XMB, one game inside.
 
@@ -61,13 +64,18 @@ The result is a "cartridge-like" experience: one icon on the XMB, one game insid
      and re-releases that keep the title string;
   3. a file size of exactly 16 MB or 32 MB — translated, patched or hacked images.
 
+  Note that the size rule is only the last-resort heuristic: it accepts **any** `.gba`
+  image of exactly 16 MB or 32 MB, so an unrelated game of that size would also be
+  accepted. The cartridge code and header title are checked first and score higher.
+
   The highest-scoring image is loaded. No file names need to be changed, and no
   configuration file has to be edited.
-- **Crisp integer-style upscaling.** The 240×160 GBA framebuffer is stretched to the
-  full **480×272** PSP screen with nearest-neighbour filtering (`GU_NEAREST`,
-  `FILTER_NEAREST`), so pixels stay sharp instead of turning into a blurry mess.
-  `SELECT + RIGHT` toggles between the full-screen picture and the smaller,
-  pixel-perfect 1:1 presentation.
+- **Nearest-neighbour scaling.** The 240×160 GBA framebuffer is stretched to the full
+  **480×272** PSP screen with nearest-neighbour filtering (`FILTER_NEAREST`), which keeps
+  edges sharp — but this is not an integer scale: 2.0× horizontally and 1.7× vertically,
+  so the picture is slightly stretched sideways. `SELECT + RIGHT` switches between this
+  full-screen mode and a uniform 1.7× scale (408×272, centred with black bars on the
+  left and right, aspect ratio preserved).
 - **Intro splash screen.** A short Zelda-styled title card with the button reference is
   displayed for ~2.5 seconds on every launch; press `X` or `START` to skip it.
 - **Native PSP saves with live screenshots.** Besides ordinary `.sav` battery files in
@@ -92,14 +100,15 @@ The result is a "cartridge-like" experience: one icon on the XMB, one game insid
 
 ## Requirements
 
-- **PSP-1000 (32 MB RAM)** — this is the primary and tested target. PSP-2000/3000 also
-  run the build, but the memory tuning is aimed at the original model.
+- **PSP-1000 (32 MB RAM)** — this is the primary target. PSP-2000/3000 should also run
+  the build, but the memory tuning is aimed at the original model.
 - Custom firmware capable of running unsigned homebrew (6.60 / 6.61 ME, LME or PRO).
 - A **Memory Stick PRO Duo** (or a microSD adapter) with the `PSP/GAME/` folder.
 - Your own legally obtained **The Legend of Zelda: The Minish Cap** ROM
   (USA / EUR / JPN, or a 16 MB / 32 MB translation or ROM hack).
-- Your own legally obtained **16 KB GBA BIOS dump** (`gba_bios.bin`). This build
-  requires it and exits with a "BIOS not found" message if it is missing.
+- Your own legally obtained **16 KB GBA BIOS dump** (`gba_bios.bin`, exactly 16 384
+  bytes). This build requires it; if the file cannot be read, the launcher stops with
+  **"Could not load BIOS image file."**
 
 ---
 
@@ -125,7 +134,7 @@ The result is a "cartridge-like" experience: one icon on the XMB, one game insid
    │   └── <your game>.gba     ← your own legal ROM
    ├── SAVES/                  in-game battery saves (<rom name>.sav)
    ├── STATES/                 emulator savestates (.svs)
-   ├── SNAPS/                  screenshots (legacy TempGBA folder)
+   ├── SNAPS/                  temporary PIC1 preview (legacy TempGBA folder)
    └── CONFIG/                 per-game core configuration
    ```
 
@@ -155,7 +164,7 @@ Do not redistribute them.
 | `SELECT` + `L` | Open the native PSP **save** dialog (with screenshot) |
 | `SELECT` + `D-Pad Down` | Open the native PSP **load** dialog |
 | `SELECT` + `R` | Toggle fast forward |
-| `SELECT` + `D-Pad Right` | Toggle full-screen / 1:1 scaling |
+| `SELECT` + `D-Pad Right` | Toggle full-screen (2.0×/1.7×) / uniform 1.7× scaling |
 | `HOME` | Exit to the XMB (saves stay intact) |
 | `POWER` switch | Suspend / resume (sleep mode) |
 | `✕` or `START` on the splash | Skip the intro |
@@ -184,10 +193,12 @@ named after the ROM:
 ms0:/PSP/GAME/ZeldaMinishCap/SAVES/<your rom name>.sav
 ```
 
-The write is flushed automatically a moment after the game writes its backup, and is
-forced immediately when you leave with `HOME` (`exit_callback` → `quit()` →
-`update_backup_immediately()`), so a normal exit never loses progress. This `.sav` is
-plain emulator battery data: back it up by copying the `SAVES/` folder.
+The `.sav` is written when you leave the emulator with `HOME`: `exit_callback` →
+`quit()` → `update_backup_immediately()`. This build runs in **"exit only"** mode
+(`option_update_backup = 0`), so there is no periodic auto-flush while playing — a hard
+reset, a crash or a pulled battery can lose all progress since the last exit. Always
+leave through `HOME`. This `.sav` is plain emulator battery data: back it up by copying
+the `SAVES/` folder.
 
 ### 2. PSP system save slots (`SELECT + L` / `SELECT + D-Pad Down`) — savestates
 
@@ -197,9 +208,9 @@ snapshot, not the battery save:
 - `SELECT + L` — open the system **save** dialog;
 - `SELECT + D-Pad Down` — open the system **load** dialog;
 - five slots are offered (`0000`–`0004`) under the game name `ZELDATMC0`;
-- the save lives in the normal PSP save area, e.g.
-  `ms0:/PSP/SAVEDATA/ZELDATMC0000/`, and is visible in
-  **Game → Saved Data Utility**, where it can be copied like any PSP save;
+- the save lives in the normal PSP save area
+  (`ms0:/PSP/SAVEDATA/<gameName><slot>/`, game name `ZELDATMC0`, slot `0000`), and is
+  visible in **Game → Saved Data Utility**, where it can be copied like any PSP save;
 - the save icon preview is a live 480×272 screenshot of the current frame, stored as
   **`PIC1.PNG`** in the PSP save folder.
 
@@ -211,9 +222,9 @@ quick bookmarks.
 
 - `SAVES/` — in-game `.sav` battery files (see above).
 - `STATES/` — emulator savestates (`.svs`), written by the core's own savestate code.
-- `SNAPS/` — screenshots. This is a **legacy TempGBA folder**, kept for manual screen
-  captures; the same framebuffer is also used to render the temporary
-  `_zelda_pic1.png` preview that becomes `PIC1.PNG` inside a PSP save slot.
+- `SNAPS/` — in this build, only a temporary workspace: the current frame is written
+  there as `_zelda_pic1.png`, then packed as **`PIC1.PNG`** into a PSP save slot. No
+  screenshot button is assigned.
 - `CONFIG/` — per-game core configuration.
 
 ---
@@ -298,10 +309,10 @@ BIOS.
 
 | Symptom | Cause / fix |
 | --- | --- |
-| Game exits immediately with a BIOS message | `gba_bios.bin` is missing or not 16 KB. Put the exact 16 KB dump next to `EBOOT.PBP`. |
+| Launcher stops with **"Could not load BIOS image file."** | `gba_bios.bin` is missing or is not the exact 16 KB (16 384-byte) dump. Put the correct file next to `EBOOT.PBP`. |
 | "No Zelda: The Minish Cap ROM found" | No `.gba` file in `ZeldaMinishCap/` or `ZeldaMinishCap/rom/`, or the file has the wrong extension. |
 | A ROM is detected but rejected as invalid | The header is unreadable and the size is not 16/32 MB. Re-dump or re-patch the image. |
-| Game runs slowly | Disable fast forward, make sure the PSP is not in USB mode, and use a genuine/fast Memory Stick. |
+| Game runs slowly | Use a genuine/fast Memory Stick, leave USB mode, and disable CPU-heavy plugins. Fast forward only speeds the emulator up; this build exposes no frameskip or clock controls. |
 | Save dialog fails | Free some space on the Memory Stick; `sceUtilitySavedata` needs room for the save plus its screenshot. |
 | Black screen after `HOME` | Reboot the PSP once; always exit with `HOME` rather than pulling the battery. |
 
@@ -312,8 +323,8 @@ BIOS.
 This project stands on the work of others:
 
 - **TempGBA** — Copyright © 2013 GBAtemp users **Nebuleon**, **Normmatt** and
-  **BassAceGold**. The memory-optimized PSP core, the GUI code that this build strips
-  down, and the zlib/PNG helpers come from TempGBA.
+  **BassAceGold**. The memory-optimized PSP core, the GUI code that this build
+  bypasses, and the zlib/PNG helpers come from TempGBA.
 - **gpSP** — Copyright © 2006 **Exophase** (`exophase@gmail.com`), with improvements by
   **takka** (gpsp Kai). TempGBA is a derivative of gpSP; the MIPS dynarec, ARM7TDMI
   interpreter and GBA hardware emulation originate here.
